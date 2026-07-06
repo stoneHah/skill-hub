@@ -7,47 +7,44 @@ Local hub for third-party and personal Codex skills.
 ```text
 skill-hub/
   sources/
-    superpowers/
+    <package>/
       repo/                  # upstream git clone
       versions/
-        v6.1.1/              # checked-out version worktree
-      skills -> versions/v6.1.1/skills
+        <version>/           # checked-out version worktree
+      skills -> versions/<version>/<skill-root>
   registry/
-    superpowers/
-      v6.1.1 -> ../../sources/superpowers/versions/v6.1.1/skills
-      latest -> v6.1.1
+    <package>/
+      <version> -> ../../sources/<package>/versions/<version>/<skill-root>
+      latest -> <version>
   local/
 ```
 
 `registry/<package>/<version>` is the stable public entry point. `latest`
-points to the newest registered version.
+points to the newest registered version. Most packages use `skills` as the
+skill root; package-specific exceptions are documented in `docs/packages.md`.
+
+## Registered Packages
+
+| Package | Latest | Notes |
+| --- | --- | --- |
+| `awesome-gpt-image-2` | `gpt-image-2-style-library-v1.0.4` | Tagged upstream release; skill root is `agents/skills` |
+| `superpowers` | `v6.1.1` | Tagged upstream release |
+| `taste-skill` | `main-b177427` | Commit-pinned upstream main |
 
 ## Use From A Project
 
 ```bash
 mkdir -p my-project/.skills
-ln -s ../../skill-hub/registry/superpowers/latest my-project/.skills/superpowers
+ln -s ../../skill-hub/registry/<package>/latest my-project/.skills/<package>
 ```
 
 For a fixed version:
 
 ```bash
-ln -s ../../skill-hub/registry/superpowers/v6.1.1 my-project/.skills/superpowers
+ln -s ../../skill-hub/registry/<package>/<version> my-project/.skills/<package>
 ```
 
-## Add A New Superpowers Version
+## Package Operations
 
-From the `skill-hub` root:
-
-```bash
-cd sources/superpowers/repo
-git fetch --tags
-git worktree add --detach ../versions/vX.Y.Z vX.Y.Z
-cd ../../..
-
-ln -s ../../sources/superpowers/versions/vX.Y.Z/skills registry/superpowers/vX.Y.Z
-rm registry/superpowers/latest
-ln -s vX.Y.Z registry/superpowers/latest
-rm sources/superpowers/skills
-ln -s versions/vX.Y.Z/skills sources/superpowers/skills
-```
+See `docs/packages.md` for package-specific setup, upgrade, and verification
+commands.

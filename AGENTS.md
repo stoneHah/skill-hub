@@ -54,14 +54,15 @@ find sources registry local -maxdepth 5 -print | sort
 find sources registry -type l -exec sh -c 'for p do printf "%s -> %s\n" "$p" "$(readlink "$p")"; done' sh {} + | sort
 ```
 
-When a version is added, also verify the checkout:
+When a tagged version is added, also verify the checkout:
 
 ```bash
 git -C sources/<package>/versions/<version> describe --tags --exact-match
 git -C sources/<package>/repo worktree list
 ```
 
-Run any package-specific verification listed in `docs/packages.md`.
+For commit-pinned or otherwise untagged versions, run the package-specific
+verification listed in `docs/packages.md`.
 
 ## Done Criteria
 
