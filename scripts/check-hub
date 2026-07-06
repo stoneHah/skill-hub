@@ -1,0 +1,118 @@
+#!/bin/sh
+set -u
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+cd "$ROOT" || exit 1
+
+failures=0
+
+check() {
+  label=$1
+  shift
+  printf 'check: %s\n' "$label"
+  if "$@"; then
+    printf 'ok: %s\n' "$label"
+  else
+    printf 'fail: %s\n' "$label"
+    failures=$((failures + 1))
+  fi
+}
+
+check_sh() {
+  label=$1
+  script=$2
+  printf 'check: %s\n' "$label"
+  if sh -c "$script"; then
+    printf 'ok: %s\n' "$label"
+  else
+    printf 'fail: %s\n' "$label"
+    failures=$((failures + 1))
+  fi
+}
+
+check "diff whitespace" git diff --check
+check "architecture index exists" test -f docs/architecture/index.md
+check "operations runbook exists" test -f docs/operations/runbook.md
+check "verification matrix exists" test -f docs/testing/verification-matrix.md
+check "harness backlog exists" test -f docs/harness-backlog.md
+
+check_sh "managed symlinks are relative and resolve" '
+bad=$(mktemp)
+for dir in sources registry local plugins .agents; do
+  [ -e "$dir" ] || continue
+  find "$dir" -type l -print
+done | sort | while IFS= read -r link; do
+  target=$(readlink "$link") || {
+    printf "cannot read symlink: %s\n" "$link" >> "$bad"
+    continue
+  }
+  case "$target" in
+    /*) printf "absolute symlink: %s -> %s\n" "$link" "$target" >> "$bad" ;;
+  esac
+  [ -e "$link" ] || printf "broken symlink: %s -> %s\n" "$link" "$target" >> "$bad"
+done
+if [ -s "$bad" ]; then
+  cat "$bad"
+  rm -f "$bad"
+  exit 1
+fi
+rm -f "$bad"
+'
+
+check_sh "no misspelled lastest entry" '
+bad=$(mktemp)
+for dir in sources registry local plugins .agents; do
+  [ -e "$dir" ] || continue
+  find "$dir" -name lastest -print >> "$bad"
+done
+if [ -s "$bad" ]; then
+  cat "$bad"
+  rm -f "$bad"
+  exit 1
+fi
+rm -f "$bad"
+'
+
+check_sh "registry latest entries are symlinks" '
+bad=$(mktemp)
+find registry -name latest -print | sort | while IFS= read -r path; do
+  [ -L "$path" ] || printf "not a symlink: %s\n" "$path" >> "$bad"
+done
+if [ -s "$bad" ]; then
+  cat "$bad"
+  rm -f "$bad"
+  exit 1
+fi
+rm -f "$bad"
+'
+
+check "superpowers skill entrypoint" test -f registry/superpowers/latest/brainstorming/SKILL.md
+check "superpowers Codex plugin manifest" test -f registry/superpowers/codex-plugin/latest/.codex-plugin/plugin.json
+check "superpowers plugin bridge" test -f plugins/superpowers/.codex-plugin/plugin.json
+check "taste-skill entrypoint" test -f registry/taste-skill/latest/taste-skill/SKILL.md
+check "gpt-image-2 entrypoint" test -f registry/awesome-gpt-image-2/latest/gpt-image-2-style-library/SKILL.md
+check "local marketplace manifest JSON" sh -c 'python3 -m json.tool .agents/plugins/marketplace.json >/dev/null'
+check "superpowers plugin manifest JSON" sh -c 'python3 -m json.tool registry/superpowers/codex-plugin/latest/.codex-plugin/plugin.json >/dev/null'
+
+check "superpowers tag pin" sh -c 'test "$(git -C sources/superpowers/versions/v6.1.1 describe --tags --exact-match)" = v6.1.1'
+check "gpt-image-2 tag pin" sh -c 'test "$(git -C sources/awesome-gpt-image-2/versions/gpt-image-2-style-library-v1.0.4 describe --tags --exact-match)" = gpt-image-2-style-library-v1.0.4'
+check "taste-skill commit pin" sh -c 'test "$(git -C sources/taste-skill/versions/main-b177427 rev-parse --short=7 HEAD)" = b177427'
+
+check_sh "registry exposes skills through symlinks" '
+count=$(find -L registry -path "*/SKILL.md" -print | wc -l | tr -d " ")
+test "$count" -gt 0
+'
+
+if command -v codex >/dev/null 2>&1; then
+  check "Codex marketplace includes skill-hub" sh -c 'codex plugin marketplace list | grep -q "skill-hub"'
+  check "Codex plugin list includes superpowers@skill-hub" sh -c 'codex plugin list --json | grep -q "superpowers@skill-hub"'
+else
+  printf 'skip: Codex CLI not found; plugin visibility was not checked\n'
+fi
+
+if [ "$failures" -gt 0 ]; then
+  printf '\n%d check(s) failed.\n' "$failures"
+  exit 1
+fi
+
+printf '\nAll hub checks passed.\n'

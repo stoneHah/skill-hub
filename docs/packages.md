@@ -13,7 +13,19 @@ sources/superpowers/repo
 sources/superpowers/versions/<version>
 registry/superpowers/<version>
 registry/superpowers/latest
+registry/superpowers/codex-plugin/<version>
+registry/superpowers/codex-plugin/latest
+plugins/superpowers
 ```
+
+`registry/superpowers/latest` is the stable entry point for plain skills and
+points to a version's `skills` directory.
+
+`plugins/superpowers` is the Codex plugin entry point used by the local
+`skill-hub` marketplace. It points through
+`registry/superpowers/codex-plugin/latest` to the upstream version root so the
+upstream `.codex-plugin/plugin.json`, `skills/`, and `assets/` are used
+directly.
 
 ### Add A New Tagged Version
 
@@ -27,8 +39,27 @@ cd ../../..
 ln -s ../../sources/superpowers/versions/vX.Y.Z/skills registry/superpowers/vX.Y.Z
 rm registry/superpowers/latest
 ln -s vX.Y.Z registry/superpowers/latest
+mkdir -p registry/superpowers/codex-plugin
+ln -s ../../../sources/superpowers/versions/vX.Y.Z registry/superpowers/codex-plugin/vX.Y.Z
+rm registry/superpowers/codex-plugin/latest
+ln -s vX.Y.Z registry/superpowers/codex-plugin/latest
 rm sources/superpowers/skills
 ln -s versions/vX.Y.Z/skills sources/superpowers/skills
+```
+
+If the Codex marketplace entry is missing, recreate it from the repository
+root:
+
+```bash
+mkdir -p plugins
+ln -s ../registry/superpowers/codex-plugin/latest plugins/superpowers
+```
+
+Register and install the local Codex plugin:
+
+```bash
+codex plugin marketplace add "$(pwd)"
+codex plugin add superpowers@skill-hub
 ```
 
 ### Verify
@@ -38,8 +69,14 @@ From the repository root:
 ```bash
 test -d registry/superpowers/latest
 test -f registry/superpowers/latest/brainstorming/SKILL.md
+test -d registry/superpowers/codex-plugin/latest
+test -f registry/superpowers/codex-plugin/latest/.codex-plugin/plugin.json
+test -f plugins/superpowers/.codex-plugin/plugin.json
 git -C sources/superpowers/versions/vX.Y.Z describe --tags --exact-match
 git -C sources/superpowers/repo worktree list
+codex plugin marketplace list
+codex plugin list --available --json
+scripts/check-hub
 ```
 
 ## taste-skill
